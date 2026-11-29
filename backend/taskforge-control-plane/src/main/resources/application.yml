@@ -49,6 +49,11 @@ taskforge:
       normal-partitions: ${KAFKA_NORMAL_PARTITIONS:6}
       low-partitions: ${KAFKA_LOW_PARTITIONS:3}
       replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
+  scheduler:
+    enabled: ${SCHEDULER_ENABLED:true}
+    poll-interval-ms: ${SCHEDULER_POLL_INTERVAL_MS:1000}
+    batch-size: ${SCHEDULER_BATCH_SIZE:50}
+    missed-window-policy: ${SCHEDULER_MISSED_WINDOW_POLICY:FIRE_ONCE_AND_ADVANCE}
 
 management:
   endpoints:

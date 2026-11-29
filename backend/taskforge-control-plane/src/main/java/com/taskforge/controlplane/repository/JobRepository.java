@@ -55,4 +55,14 @@ public interface JobRepository extends JpaRepository<Job, UUID>, JpaSpecificatio
     List<Job> findDueJobs(@Param("status") JobStatus status,
                           @Param("now") Instant now,
                           Pageable pageable);
+
+    /**
+     * Claims a bounded batch of due ACTIVE jobs using PostgreSQL row-level locking
+     * ({@code FOR UPDATE SKIP LOCKED}) so concurrent scheduler replicas never claim the same job.
+     */
+    @Query(value = "SELECT * FROM jobs WHERE status = 'ACTIVE' AND next_run_at IS NOT NULL " +
+                   "AND next_run_at <= :now ORDER BY next_run_at ASC LIMIT :limit " +
+                   "FOR UPDATE SKIP LOCKED",
+           nativeQuery = true)
+    List<Job> claimDueJobs(@Param("now") Instant now, @Param("limit") int limit);
 }

@@ -227,6 +227,24 @@ class JobServiceTest {
     }
 
     @Test
+    void updateJobHonorsExplicitNextRunAtForCronSchedule() {
+        UUID jobId = UUID.randomUUID();
+        Job job = buildJob(jobId, ownerEntity, JobStatus.ACTIVE);
+        job.getSchedule().setScheduleType(ScheduleType.CRON);
+        job.getSchedule().setCronExpression("0 0 * * * *");
+        Instant requestedNextRun = Instant.parse("2030-01-01T12:00:00Z");
+        when(jobRepository.findWithCreatorById(jobId)).thenReturn(Optional.of(job));
+        when(jobRepository.save(any(Job.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateJobRequest update = new UpdateJobRequest(
+                null, null, null, null, null, null, null, null, requestedNextRun,
+                null, null, null, null);
+
+        assertThat(jobService.updateJob(jobId, update, ownerPrincipal).nextRunAt())
+                .isEqualTo(requestedNextRun);
+    }
+
+    @Test
     void pauseResumeAndCancelValidateStateTransitions() {
         UUID jobId = UUID.randomUUID();
         Job job = buildJob(jobId, ownerEntity, JobStatus.ACTIVE);

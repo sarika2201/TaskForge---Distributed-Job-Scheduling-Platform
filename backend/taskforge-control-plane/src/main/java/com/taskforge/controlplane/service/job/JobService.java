@@ -303,6 +303,13 @@ public class JobService {
                 targetNextRunAt,
                 Instant.now(clock));
 
+        // An explicit nextRunAt is useful when rescheduling an existing cron or interval job.
+        // The calculator derives a default next time for those schedule types, so apply the
+        // requested override after validating the rest of the schedule.
+        if (request.nextRunAt() != null) {
+            updated.setNextRunAt(request.nextRunAt());
+        }
+
         if (job.getStatus() == JobStatus.PAUSED) {
             updated.setNextRunAt(null);
         }

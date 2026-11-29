@@ -2,7 +2,7 @@
 
 TaskForge is a distributed job scheduling and asynchronous task execution platform built from scratch with **Java 21**, **Spring Boot**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **React + TypeScript**.
 
-> **Current Status:** Phase 4 (Job Management REST APIs) implemented. Authentication, persistence, job management REST APIs (`/api/v1/jobs`), and Swagger/OpenAPI documentation (`/swagger-ui.html`) are implemented and tested; Testcontainers persistence tests are skipped when Docker Desktop is unavailable on the host.
+> **Current Status:** Phase 5 (PostgreSQL-backed Scheduling Engine) implemented. The Control Plane polls due schedules, claims them with PostgreSQL row locks, and atomically writes execution and outbox records. Unit and Testcontainers coverage includes schedule calculations, duplicate prevention, and concurrent claims; PostgreSQL integration tests are skipped when Docker Desktop is unavailable on the host.
 
 ---
 
@@ -34,6 +34,8 @@ TaskForge/
 
 - **PostgreSQL as Source of Truth:** Job definitions, schedules, execution attempts, logs, outbox events, and dead-letter records live in PostgreSQL.
 - **Safe Multi-Replica Scheduling:** Uses PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED` so multiple Control-Plane instances never claim the same scheduled run.
+- **Timezone-Aware Schedules:** Supports one-time/delayed jobs, second-based recurring intervals, and five- or six-field cron expressions in an IANA timezone. Cron occurrences are calculated as zoned times, including daylight-saving transitions.
+- **Bounded Scheduler Transactions:** Each poll claims a configurable batch and atomically creates the unique execution, advances the schedule, and writes the outbox event. Kafka I/O stays outside the transaction.
 - **Transactional Outbox -> Kafka:** Execution records and outbox events are committed in one ACID transaction and relayed reliably to priority Kafka topics (`taskforge.jobs.high`, `taskforge.jobs.normal`, `taskforge.jobs.low`).
 - **Lease-Based Workers & Fencing Tokens:** Independent worker nodes acquire time-bounded PostgreSQL leases, emit Redis heartbeats, and guard completion updates with monotonic fencing tokens so crashed/zombie workers cannot corrupt state.
 - **Allow-Listed Execution Only:** Workers run only compiled, registered `JobHandler` implementations—never arbitrary user-submitted code.
@@ -70,6 +72,14 @@ See the full instructions in [Setup & Running Guide](docs/SETUP_AND_RUNNING.md).
 ---
 
 ## Documentation
+
+### Scheduling behavior
+
+- Configure polling with `SCHEDULER_POLL_INTERVAL_MS` (default `1000`) and `SCHEDULER_BATCH_SIZE` (default `50`). Set `SCHEDULER_ENABLED=false` on API-only instances.
+- `ONCE` supports immediate or delayed execution through `nextRunAt`; `INTERVAL` repeats every positive number of seconds; `CRON` accepts five fields (minute precision) or six fields (second precision) and uses the supplied IANA timezone (UTC by default).
+- Cron times are evaluated in the configured timezone. A local time skipped by a daylight-saving clock change has no occurrence that day. During a fall-back overlap, both matching instants are scheduled (for example, a repeated 01:30 runs twice). Store and compare execution instants in UTC.
+- `FIRE_ONCE_AND_ADVANCE` (default) dispatches one overdue occurrence and advances to the next time after the current instant. `CATCH_UP_SEQUENTIAL` dispatches one overdue occurrence per polling cycle until caught up.
+- Schedule claiming uses short PostgreSQL transactions with `FOR UPDATE SKIP LOCKED`. A unique execution idempotency key for each job and scheduled instant provides a database-level duplicate guard. The execution and Kafka outbox record commit together; the scheduler does not use Redis for schedule state.
 
 | Document | Description |
 | :--- | :--- |

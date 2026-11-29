@@ -34,6 +34,8 @@ public interface JobExecutionRepository extends JpaRepository<JobExecution, UUID
 
     Optional<JobExecution> findByIdempotencyKey(String idempotencyKey);
 
+    boolean existsByIdempotencyKey(String idempotencyKey);
+
     List<JobExecution> findByStatusAndLeaseExpiresAtBefore(ExecutionStatus status, Instant now);
 
     List<JobExecution> findByStatusAndNextRetryAtBefore(ExecutionStatus status, Instant now);
@@ -51,4 +53,14 @@ public interface JobExecutionRepository extends JpaRepository<JobExecution, UUID
      */
     @Query("SELECT e FROM JobExecution e WHERE e.status = 'RUNNING' AND e.leaseExpiresAt < :now")
     List<JobExecution> findExpiredLeases(@Param("now") Instant now);
+
+    /**
+     * Claims a bounded batch of due RETRY_WAITING executions using {@code FOR UPDATE SKIP LOCKED}
+     * so concurrent scheduler replicas never promote the same retry execution.
+     */
+    @Query(value = "SELECT * FROM job_executions WHERE status = 'RETRY_WAITING' " +
+                   "AND next_retry_at IS NOT NULL AND next_retry_at <= :now " +
+                   "ORDER BY next_retry_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
+           nativeQuery = true)
+    List<JobExecution> claimDueRetries(@Param("now") Instant now, @Param("limit") int limit);
 }

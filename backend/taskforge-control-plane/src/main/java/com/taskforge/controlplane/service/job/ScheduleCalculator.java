@@ -2,6 +2,7 @@ package com.taskforge.controlplane.service.job;
 
 import com.taskforge.common.model.ScheduleType;
 import com.taskforge.controlplane.entity.embedded.JobSchedule;
+import com.taskforge.controlplane.scheduler.MissedWindowPolicy;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -78,6 +79,29 @@ public class ScheduleCalculator {
                 Instant existing = schedule.getNextRunAt();
                 yield (existing != null && existing.isAfter(referenceTime)) ? existing : referenceTime;
             }
+        };
+    }
+
+    /**
+     * Computes the next run timestamp after a scheduled slot has been claimed for dispatch.
+     * Returns {@code null} for {@link ScheduleType#ONCE} jobs, which should transition to {@code COMPLETED}.
+     */
+    public Instant computeNextRunAfterDispatch(
+            JobSchedule schedule,
+            Instant scheduledSlot,
+            Instant now,
+            MissedWindowPolicy policy) {
+        Instant anchor = policy == MissedWindowPolicy.CATCH_UP_SEQUENTIAL
+                ? scheduledSlot
+                : (scheduledSlot.isAfter(now) ? scheduledSlot : now);
+
+        return switch (schedule.getScheduleType()) {
+            case ONCE -> null;
+            case CRON -> {
+                ZoneId zoneId = parseZoneId(schedule.getTimezone());
+                yield computeNextCronRun(schedule.getCronExpression(), zoneId, anchor);
+            }
+            case INTERVAL -> anchor.plusSeconds(schedule.getIntervalSeconds());
         };
     }
 
