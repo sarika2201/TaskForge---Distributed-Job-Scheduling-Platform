@@ -65,8 +65,9 @@ Authentication and validation errors use this JSON shape. Field names are includ
 | `PATCH` | `/api/v1/jobs/{jobId}` | `ADMIN`, Owner `USER` | Update mutable job fields (description, schedule, retries, priority) |
 | `POST` | `/api/v1/jobs/{jobId}/pause` | `ADMIN`, Owner `USER` | Pause an `ACTIVE` job |
 | `POST` | `/api/v1/jobs/{jobId}/resume` | `ADMIN`, Owner `USER` | Resume a `PAUSED` job and recompute `nextRunAt` |
+| `POST` | `/api/v1/jobs/{jobId}/cancel` | `ADMIN`, Owner `USER` | Cancel an `ACTIVE` or `PAUSED` job |
 | `POST` | `/api/v1/jobs/{jobId}/trigger` | `ADMIN`, Owner `USER` | Manually trigger an immediate execution (supports `Idempotency-Key` header) |
-| `DELETE` | `/api/v1/jobs/{jobId}` | `ADMIN`, Owner `USER` | Cancel / archive a job |
+| `DELETE` | `/api/v1/jobs/{jobId}` | `ADMIN`, Owner `USER` | Delete an eligible job (or archive if historical executions exist) |
 
 #### Sample `POST /api/v1/jobs` Request
 ```json

@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +39,10 @@ public interface JobExecutionRepository extends JpaRepository<JobExecution, UUID
     List<JobExecution> findByStatusAndNextRetryAtBefore(ExecutionStatus status, Instant now);
 
     Page<JobExecution> findByJobIdAndStatus(UUID jobId, ExecutionStatus status, Pageable pageable);
+
+    boolean existsByJobId(UUID jobId);
+
+    boolean existsByJobIdAndStatusIn(UUID jobId, Collection<ExecutionStatus> statuses);
 
     /**
      * Finds RUNNING executions whose lease has expired.

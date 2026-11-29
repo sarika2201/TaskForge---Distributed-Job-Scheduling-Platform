@@ -2,7 +2,7 @@
 
 TaskForge is a distributed job scheduling and asynchronous task execution platform built from scratch with **Java 21**, **Spring Boot**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **React + TypeScript**.
 
-> **Current Status:** Phase 1 (Project Initialization and Setup) implemented. Backend Maven modules and React/TypeScript frontend build and pass baseline checks; live Docker infrastructure verification requires Docker Desktop on the host machine.
+> **Current Status:** Phase 4 (Job Management REST APIs) implemented. Authentication, persistence, job management REST APIs (`/api/v1/jobs`), and Swagger/OpenAPI documentation (`/swagger-ui.html`) are implemented and tested; Testcontainers persistence tests are skipped when Docker Desktop is unavailable on the host.
 
 ---
 
