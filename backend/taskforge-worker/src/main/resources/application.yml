@@ -1,0 +1,56 @@
+server:
+  port: ${WORKER_PORT:8081}
+
+spring:
+  application:
+    name: taskforge-worker
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:taskforge}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${WORKER_DB_POOL_MAX_SIZE:10}
+      connection-timeout: 5000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${WORKER_KAFKA_GROUP_ID:taskforge-workers}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    admin:
+      fail-fast: false
+
+taskforge:
+  worker:
+    id: ${WORKER_ID:worker-local-1}
+    concurrency: ${WORKER_CONCURRENCY:10}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
