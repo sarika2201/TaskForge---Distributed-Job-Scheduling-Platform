@@ -60,3 +60,12 @@ management:
       show-details: when_authorized
       probes:
         enabled: true
+
+---
+# Local development profile: also load dev sample data migrations
+spring:
+  config:
+    activate:
+      on-profile: local
+  flyway:
+    locations: classpath:db/migration,classpath:db/migration/dev
