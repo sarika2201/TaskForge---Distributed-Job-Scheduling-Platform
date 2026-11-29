@@ -1,10 +1,7 @@
 package com.taskforge.common.model;
 
-/**
- * Platform RBAC roles.
- */
+/** Platform authorization roles. */
 public enum UserRole {
     ADMIN,
-    OPERATOR,
-    VIEWER
+    USER
 }

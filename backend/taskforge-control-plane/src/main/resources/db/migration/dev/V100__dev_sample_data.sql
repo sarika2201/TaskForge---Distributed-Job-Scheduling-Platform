@@ -7,9 +7,9 @@ VALUES
   ('a0000000-0000-0000-0000-000000000001', 'admin',    'admin@taskforge.local',
    '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'ADMIN',    TRUE),
   ('a0000000-0000-0000-0000-000000000002', 'operator', 'operator@taskforge.local',
-   '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'OPERATOR', TRUE),
+   '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'USER', TRUE),
   ('a0000000-0000-0000-0000-000000000003', 'viewer',   'viewer@taskforge.local',
-   '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'VIEWER',   TRUE);
+   '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'USER',   TRUE);
 
 -- ---- Sample Jobs -------------------------------------------------------------
 INSERT INTO jobs (id, name, description, job_type, payload, priority, schedule_type,

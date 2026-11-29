@@ -45,7 +45,7 @@ public final class TestDataFactory {
     // -------------------------------------------------------------------------
 
     /**
-     * Creates a valid OPERATOR user. Username is unique per call (UUID suffix).
+     * Creates a valid USER account. Username is unique per call (UUID suffix).
      */
     public static User createUser() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -53,7 +53,7 @@ public final class TestDataFactory {
                 .username("operator_" + suffix)
                 .email("operator_" + suffix + "@taskforge.test")
                 .passwordHash("$2a$10$dummyhashfortest")  // not real BCrypt; irrelevant to DB tests
-                .role(UserRole.OPERATOR)
+                .role(UserRole.USER)
                 .enabled(true)
                 .build();
     }

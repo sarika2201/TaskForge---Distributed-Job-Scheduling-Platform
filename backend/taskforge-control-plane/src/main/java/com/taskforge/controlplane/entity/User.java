@@ -55,7 +55,7 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
-    private UserRole role = UserRole.OPERATOR;
+    private UserRole role = UserRole.USER;
 
     @Column(nullable = false)
     @Builder.Default
