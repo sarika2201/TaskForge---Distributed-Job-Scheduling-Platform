@@ -1,25 +1,15 @@
-# TaskForge â€“ Phased Development Roadmap
+# TaskForge – Phased Development Roadmap
 
-TaskForge is built incrementally from scratch. Each phase delivers working, tested, and documented functionality before moving to the next.
-
----
-
-## Phase Overview
+Each phase delivers working, tested, and documented functionality before the next begins.
 
 | Phase | Title | Core Deliverables | Exit Criteria |
 | :---: | :--- | :--- | :--- |
-| **Phase 0** | Requirement Analysis & System Architecture | Complete blueprint (`docs/*.md`), Mermaid diagrams, trade-offs | Architecture reviewed & approved |
-| **Phase 1** | Project Bootstrap & Infrastructure Setup | Maven multi-module skeleton (`common`, `control-plane`, `worker`), Docker Compose (Postgres, Redis, Kafka KRaft), `.env.example`, Flyway baseline, `/actuator/health` | Containers start cleanly; Spring apps boot and connect to Postgres/Redis/Kafka |
-| **Phase 2** | Security, RBAC & User Management | `users` & `audit_logs` migrations, Spring Security JWT auth, `/auth/**`, `/users/**`, RBAC enforcement, centralized `@RestControllerAdvice` error handling | Unit + integration tests pass for auth, JWT, and RBAC |
-| **Phase 3** | Job Definition & Scheduling Core | `jobs` & `job_executions` migrations, Job CRUD + pause/resume/trigger APIs, Cron/Interval next-run calculation, `SKIP LOCKED` Scheduler loop | Multi-instance safe scheduling verified with Testcontainers |
-| **Phase 4** | Transactional Outbox & Kafka Priority Dispatch | `outbox_events` migration, atomic DB+Outbox writes, Outbox Relay, 3 Kafka priority topics (`high`, `normal`, `low`), Worker consumer weighted fairness | End-to-end DB -> Outbox -> Kafka -> Worker dispatch verified |
-| **Phase 5** | Worker Execution, Leases, Retries & DLQ | `JobHandler` registry (allow-listed handlers + SSRF-safe webhook), PostgreSQL leases + fencing tokens, Redis heartbeats, Lease Reaper, retries/backoff, `dead_letter_jobs` + replay API | Crash recovery, zombie-worker fencing, timeout, retry, and DLQ replay tests pass |
-| **Phase 6** | React + TypeScript Frontend Dashboard | Vite + Tailwind CSS UI: Login, Dashboard Overview, Jobs Manager, Execution & Log Viewer, DLQ Replay Console, Worker Cluster Monitor | UI builds cleanly and integrates end-to-end with Control Plane |
-| **Phase 7** | Observability, CI/CD & Production Polish | Custom Prometheus metrics, Grafana dashboards, GitHub Actions CI pipeline (build + Testcontainers suite), comprehensive documentation & final verification | Green CI pipeline, full local Docker stack with Grafana metrics |
-
----
-
-## Guiding Rules Across All Phases
-1. Every phase follows the 10-step workflow: inspect -> explain -> implement -> test -> fix -> update docs -> list files -> verify instructions -> note limitations -> stop for approval.
-2. No fake implementations or skipped tests; Testcontainers verifies real PostgreSQL, Kafka, and Redis behavior.
-3. No secrets committed to Git; `.env.example` stays synchronized with every new configuration variable.
+| **Phase 0** | Requirement Analysis & System Architecture | Approved system blueprint, API and database designs, technical decisions | Architecture reviewed |
+| **Phase 1** | Project Bootstrap & Infrastructure Setup | Maven modules, Docker Compose, PostgreSQL, Redis, Kafka, Flyway baseline, health endpoints | Services start and connect to infrastructure |
+| **Phase 2** | Database Architecture & Persistence | PostgreSQL schema, JPA entities and repositories, Flyway migrations, sample data | Persistence tests pass against PostgreSQL |
+| **Phase 3** | Authentication & Authorization | User registration/login, BCrypt, HS256 JWT access tokens, rotating refresh tokens, session revocation, `ADMIN`/`USER` RBAC | Auth, JWT, validation, and RBAC tests pass |
+| **Phase 4** | Job Definition & Scheduling Core | Job APIs, schedule calculation, safe multi-instance dispatch | Scheduler concurrency verified |
+| **Phase 5** | Transactional Outbox & Kafka Dispatch | Atomic outbox writes, relay, priority topics, worker consumers | End-to-end dispatch is verified |
+| **Phase 6** | Worker Execution, Leases, Retries & DLQ | Handler registry, leases/fencing, heartbeats, retries, DLQ and replay | Recovery and retry tests pass |
+| **Phase 7** | React + TypeScript Frontend | Login, dashboard, jobs, executions, DLQ, worker views | UI integrates with the Control Plane |
+| **Phase 8** | Observability, CI/CD & Production Polish | Metrics, dashboards, CI, operational docs | Full local stack and CI checks pass |

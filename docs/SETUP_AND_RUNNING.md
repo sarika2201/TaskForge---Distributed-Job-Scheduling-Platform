@@ -13,7 +13,7 @@
 
 ## 2. Environment Configuration
 
-1. Copy the root environment template and update values (especially `POSTGRES_PASSWORD`):
+1. Copy the root environment template and replace the `JWT_SECRET` placeholder with a randomly generated secret of at least 32 bytes. Update `POSTGRES_PASSWORD` too:
    ```powershell
    Copy-Item .env.example .env
    ```
@@ -24,7 +24,7 @@
    Copy-Item frontend\.env.example frontend\.env
    ```
 
-> **Security Note:** `.env` files are ignored by `.gitignore`. Never commit real credentials or secrets.
+> **Security Note:** `.env` files are ignored by `.gitignore`. Never commit real credentials or secrets. The application requires `JWT_SECRET` and rejects signing keys shorter than 32 bytes. See [AUTHENTICATION.md](AUTHENTICATION.md) for token settings and the API flow.
 
 ---
 

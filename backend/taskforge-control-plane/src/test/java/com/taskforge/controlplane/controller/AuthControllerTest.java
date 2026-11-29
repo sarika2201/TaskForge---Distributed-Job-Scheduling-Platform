@@ -110,9 +110,12 @@ class AuthControllerTest {
     }
 
     @Test
-    void standardUserCannotAccessAdminRoutes() throws Exception {
-        mockMvc.perform(get("/api/v1/admin/check").with(org.springframework.security.test.web.servlet.request
-                        .SecurityMockMvcRequestPostProcessors.user("alice").roles("USER")))
+    void standardUserCannotAccessAdminOrUserManagementRoutes() throws Exception {
+        var member = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("alice").roles("USER");
+        mockMvc.perform(get("/api/v1/admin/check").with(member))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/v1/users").with(member))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("FORBIDDEN"));
     }

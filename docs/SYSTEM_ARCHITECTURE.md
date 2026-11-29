@@ -137,7 +137,7 @@ TaskForge uses three Kafka topics:
 
 - **Security:**
   - Stateless JWT authentication + BCrypt passwords.
-  - Strict RBAC (`ADMIN`, `OPERATOR`, `VIEWER`) + resource ownership checks.
+  - Strict RBAC (`ADMIN`, `USER`) + resource ownership checks.
   - Allow-listed `JobHandler` registry only; zero dynamic code/script execution.
   - SSRF protection on `HTTP_WEBHOOK` targets (block private/loopback/link-local CIDRs in non-dev environments).
   - Centralized Bean Validation (`@Valid`) and sanitized error responses (never leak stack traces).

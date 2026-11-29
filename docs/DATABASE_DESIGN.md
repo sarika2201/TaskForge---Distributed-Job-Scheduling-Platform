@@ -157,7 +157,7 @@ Stores authenticated platform accounts.
 - `username` (`VARCHAR(64)`, NOT NULL, UNIQUE)
 - `email` (`VARCHAR(255)`, NOT NULL, UNIQUE)
 - `password_hash` (`VARCHAR(255)`, NOT NULL)
-- `role` (`VARCHAR(20)`, NOT NULL: `ADMIN` | `OPERATOR` | `VIEWER`)
+- `role` (`VARCHAR(20)`, NOT NULL: `ADMIN` | `USER`)
 - `enabled` (`BOOLEAN`, NOT NULL, DEFAULT `true`)
 - `created_at`, `updated_at` (`TIMESTAMPTZ`, NOT NULL)
 

@@ -43,7 +43,7 @@ TaskForge solves this problem by separating **job scheduling and state tracking 
 | **Allow-Listed Handlers** | Safe, typed execution handlers (`HTTP_WEBHOOK`, `EMAIL_NOTIFICATION`, `DATA_SYNC`, `REPORT_GENERATION`, `SYSTEM_CLEANUP`, `NOOP_TEST`). **Arbitrary user code execution is strictly forbidden.** |
 | **Priority Queuing** | `HIGH`, `NORMAL`, and `LOW` priority topics with weighted capacity and anti-starvation aging. |
 | **Retries & DLQ** | Configurable `max_retries`, fixed/exponential backoff with jitter, and a replayable Dead-Letter Queue. |
-| **Security & RBAC** | Stateless JWT authentication with `ADMIN`, `OPERATOR`, and `VIEWER` roles, input validation, and audit logging. |
+| **Security & RBAC** | Stateless JWT authentication with `ADMIN` and `USER` roles, input validation, and audit logging. |
 | **Observability** | Structured execution logs, worker heartbeat monitoring, Prometheus metrics, and Grafana dashboards. |
 
 ---

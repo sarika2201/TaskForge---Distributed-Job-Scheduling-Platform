@@ -3,9 +3,9 @@
 ## 1. Functional Requirements
 
 ### 1.1 Authentication & User Management (RBAC)
-- **FR-01:** Users can register (default `OPERATOR` or configured initial role) and log in using email/username and password to receive a signed JWT access token and refresh token.
-- **FR-02:** All API endpoints (except `/auth/login`, `/auth/register`, `/auth/refresh`, and health checks) must require authentication.
-- **FR-03:** Role-Based Access Control (RBAC) enforces permissions across `ADMIN`, `OPERATOR`, and `VIEWER` roles.
+- **FR-01:** Users can register with the `USER` role and log in with an email or username plus password to receive a signed JWT access token and refresh token. Only an administrator can grant `ADMIN`.
+- **FR-02:** All API endpoints (except `/auth/register`, `/auth/login`, `/auth/refresh`, and health checks) must require authentication. `/auth/logout` and `/auth/me` are protected.
+- **FR-03:** Role-Based Access Control (RBAC) enforces the `ADMIN` and `USER` roles.
 - **FR-04:** `ADMIN` users can list users, update user roles, and enable/disable accounts.
 
 ### 1.2 Job Definition & Scheduling
@@ -43,23 +43,21 @@
 
 ## 2. User Roles & Permissions Matrix
 
-| Capability / Action | `ADMIN` | `OPERATOR` | `VIEWER` |
-| :--- | :---: | :---: | :---: |
-| View dashboard metrics & system summary | Yes | Yes | Yes |
-| View jobs, executions, and execution logs | Yes (All) | Yes (Own / Team-visible*) | Yes (Read-only) |
-| Create & update jobs | Yes | Yes (Own jobs) | No |
-| Pause, resume, trigger, cancel jobs | Yes (All) | Yes (Own jobs) | No |
-| Cancel executions | Yes (All) | Yes (Own jobs) | No |
-| View DLQ entries | Yes (All) | Yes (Own jobs) | Yes (Read-only) |
-| Replay DLQ entries | Yes (All) | Yes (Own jobs) | No |
-| View worker node status | Yes | Yes | Yes |
-| View audit logs | Yes | No | No |
-| Manage users, roles & account status | Yes | No | No |
+| Capability / Action | `ADMIN` | `USER` |
+| :--- | :---: | :---: |
+| View dashboard metrics & system summary | Yes | Yes |
+| View jobs, executions, and execution logs | Yes (All) | Yes (Own jobs) |
+| Create & update jobs | Yes | Yes (Own jobs) |
+| Pause, resume, trigger, cancel jobs | Yes (All) | Yes (Own jobs) |
+| Cancel executions | Yes (All) | Yes (Own jobs) |
+| View and replay DLQ entries | Yes (All) | Yes (Own jobs) |
+| View worker node status | Yes | Yes |
+| View audit logs | Yes | No |
+| Manage users and roles | Yes | No |
 
-> \* **Ownership Rule:** In Phase 1–6, `OPERATOR` users own the jobs they create (`jobs.created_by = user.id`). `ADMIN` users have unrestricted administrative access across all resources.
+> **Ownership rule:** `USER` accounts own the jobs they create (`jobs.created_by = user.id`). `ADMIN` accounts have unrestricted administrative access. Public registration always assigns `USER`; role changes are not accepted during registration.
 
 ---
-
 ## 3. Non-Functional Requirements
 
 ### 3.1 Reliability & Data Consistency
@@ -76,7 +74,7 @@
 - **NFR-07 (No Arbitrary Code Execution):** Workers execute only compiled, allow-listed `JobHandler` implementations. No `eval`, scripting engines, or shell execution (`ProcessBuilder` / `Runtime.exec`) of user input is permitted.
 - **NFR-08 (SSRF Protection):** `HTTP_WEBHOOK` handlers must validate target URLs against private/loopback/metadata IP ranges (with explicit dev override flag disabled in production) and enforce response size and timeout limits.
 - **NFR-09 (Secrets Management):** All credentials (DB, JWT signing key, Kafka/Redis auth) must come from environment variables with `.env.example` provided and zero hardcoded secrets in Git.
-- **NFR-10 (Password & Token Security):** Passwords hashed using BCrypt (cost >= 10); JWTs signed with HMAC-SHA256 (or RSA) using strong secret keys and short access-token TTLs.
+- **NFR-10 (Password & Token Security):** Passwords hashed using BCrypt (cost 12); JWTs signed with HS256 using a strong environment-provided key and short access-token TTLs; refresh tokens are opaque, hashed at rest, rotated on use, and revocable.
 
 ### 3.4 Maintainability & Observability
 - **NFR-11 (Clean Layering):** Strict separation of `controller`, `service`, `repository`, `entity`, `dto`, `mapper`, `config`, and `exception` packages. Entities are never returned directly from controllers.
