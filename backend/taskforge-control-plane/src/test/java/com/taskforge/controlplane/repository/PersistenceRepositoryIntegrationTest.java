@@ -3,10 +3,12 @@ package com.taskforge.controlplane.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskforge.common.model.JobStatus;
+import com.taskforge.controlplane.entity.AuthSession;
 import com.taskforge.controlplane.entity.Job;
 import com.taskforge.controlplane.entity.User;
 import com.taskforge.controlplane.support.TestDataFactory;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -39,9 +41,14 @@ class PersistenceRepositoryIntegrationTest {
     @Autowired
     private JobRepository jobRepository;
 
+    @Autowired
+    private AuthSessionRepository authSessionRepository;
+
     @Test
     void flywaySchemaPersistsRelationshipsAndSupportsPagedQueries() {
         User user = userRepository.saveAndFlush(TestDataFactory.createUser());
+        AuthSession session = authSessionRepository.saveAndFlush(
+                new AuthSession(user, "0".repeat(64), Instant.now().plus(1, ChronoUnit.DAYS)));
         Job job = TestDataFactory.createDueJob(user);
         jobRepository.saveAndFlush(job);
 
@@ -51,5 +58,7 @@ class PersistenceRepositoryIntegrationTest {
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent()).extracting(Job::getId).containsExactly(job.getId());
         assertThat(dueJobs).extracting(Job::getId).contains(job.getId());
+        assertThat(authSessionRepository.findActiveSessionWithUser(session.getId(), Instant.now()))
+                .get().extracting(activeSession -> activeSession.getUser().getId()).isEqualTo(user.getId());
     }
 }
