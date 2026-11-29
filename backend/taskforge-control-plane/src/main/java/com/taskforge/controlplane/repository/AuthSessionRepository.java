@@ -17,6 +17,8 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
             + "and s.revokedAt is null and s.expiresAt > :now")
     Optional<AuthSession> findRefreshSessionForUpdate(@Param("hash") String hash, @Param("now") Instant now);
 
+    Optional<AuthSession> findByIdAndUserIdAndRevokedAtIsNull(UUID id, UUID userId);
+
     @Query("select s from AuthSession s join fetch s.user u where s.id = :id "
             + "and s.revokedAt is null and s.expiresAt > :now and u.enabled = true")
     Optional<AuthSession> findActiveSessionWithUser(@Param("id") UUID id, @Param("now") Instant now);

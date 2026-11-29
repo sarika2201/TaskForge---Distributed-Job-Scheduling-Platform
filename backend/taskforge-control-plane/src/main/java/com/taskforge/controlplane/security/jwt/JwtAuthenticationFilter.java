@@ -46,7 +46,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .filter(active -> active.getUser().getId().equals(claims.userId()))
                     .orElseThrow(InvalidAccessTokenException::new);
             var user = session.getUser();
-            AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getUsername(), user.getEmail(), user.getRole());
+            AuthenticatedUser principal = new AuthenticatedUser(user.getId(), claims.sessionId(), user.getUsername(), user.getEmail(), user.getRole(), user.getCreatedAt());
             var authentication = new UsernamePasswordAuthenticationToken(
                     principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

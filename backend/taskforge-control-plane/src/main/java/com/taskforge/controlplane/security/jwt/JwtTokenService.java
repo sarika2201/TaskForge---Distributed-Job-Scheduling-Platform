@@ -75,8 +75,11 @@ public class JwtTokenService {
                 throw new InvalidAccessTokenException();
             }
             Map<String, Object> claims = objectMapper.readValue(DECODER.decode(parts[1]), new TypeReference<>() { });
+            long issuedAt = ((Number) claims.get("iat")).longValue();
             long expiresAt = ((Number) claims.get("exp")).longValue();
-            if (!issuer.equals(claims.get("iss")) || expiresAt <= Instant.now().getEpochSecond()) {
+            long now = Instant.now().getEpochSecond();
+            if (!issuer.equals(claims.get("iss")) || expiresAt <= now || issuedAt > now + 60
+                    || expiresAt <= issuedAt || expiresAt - issuedAt > 3600) {
                 throw new InvalidAccessTokenException();
             }
             UUID userId = UUID.fromString((String) claims.get("sub"));
@@ -96,9 +99,7 @@ public class JwtTokenService {
         return mac.doFinal(value.getBytes(StandardCharsets.US_ASCII));
     }
 
-    public long getAccessTokenSeconds() {
-        return accessTokenSeconds;
-    }
+    public long getAccessTokenSeconds() { return accessTokenSeconds; }
 
     public record AccessClaims(UUID userId, UUID sessionId, UserRole role, Instant expiresAt) { }
 }
