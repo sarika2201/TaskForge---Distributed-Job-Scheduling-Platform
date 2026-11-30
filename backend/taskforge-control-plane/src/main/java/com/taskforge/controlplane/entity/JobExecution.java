@@ -128,6 +128,9 @@ public class JobExecution {
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
+    @Column(name = "duration_ms")
+    private Long durationMs;
+
     @Version
     @Column(nullable = false)
     private long version;

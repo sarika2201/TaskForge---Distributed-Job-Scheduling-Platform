@@ -6,8 +6,10 @@ package com.taskforge.common.model;
  */
 public enum JobType {
     HTTP_WEBHOOK,
+    WEBHOOK_DELIVERY,
     EMAIL_NOTIFICATION,
     DATA_SYNC,
+    DATA_PROCESSING,
     REPORT_GENERATION,
     SYSTEM_CLEANUP,
     NOOP_TEST
