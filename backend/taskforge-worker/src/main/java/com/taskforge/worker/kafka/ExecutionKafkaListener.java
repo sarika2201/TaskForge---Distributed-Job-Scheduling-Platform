@@ -23,17 +23,17 @@ public class ExecutionKafkaListener {
 
     @RetryableTopic(attempts = "${taskforge.worker.kafka.attempts:4}",
             backoff = @Backoff(delay = 1000, multiplier = 2.0), dltTopicSuffix = ".DLT")
-    @KafkaListener(topics = KafkaTopics.JOBS_HIGH, groupId = "${taskforge.worker.group-id:taskforge-workers}-high", concurrency = "1")
+    @KafkaListener(topics = KafkaTopics.JOBS_HIGH, groupId = "${taskforge.worker.group-id:taskforge-workers}-high", concurrency = "${taskforge.worker.listener-concurrency:1}")
     public void high(String payload, Acknowledgment acknowledgment) throws Exception { receive(payload, acknowledgment); }
 
     @RetryableTopic(attempts = "${taskforge.worker.kafka.attempts:4}",
             backoff = @Backoff(delay = 1000, multiplier = 2.0), dltTopicSuffix = ".DLT")
-    @KafkaListener(topics = KafkaTopics.JOBS_NORMAL, groupId = "${taskforge.worker.group-id:taskforge-workers}-normal", concurrency = "1")
+    @KafkaListener(topics = KafkaTopics.JOBS_NORMAL, groupId = "${taskforge.worker.group-id:taskforge-workers}-normal", concurrency = "${taskforge.worker.listener-concurrency:1}")
     public void normal(String payload, Acknowledgment acknowledgment) throws Exception { receive(payload, acknowledgment); }
 
     @RetryableTopic(attempts = "${taskforge.worker.kafka.attempts:4}",
             backoff = @Backoff(delay = 1000, multiplier = 2.0), dltTopicSuffix = ".DLT")
-    @KafkaListener(topics = KafkaTopics.JOBS_LOW, groupId = "${taskforge.worker.group-id:taskforge-workers}-low", concurrency = "1")
+    @KafkaListener(topics = KafkaTopics.JOBS_LOW, groupId = "${taskforge.worker.group-id:taskforge-workers}-low", concurrency = "${taskforge.worker.listener-concurrency:1}")
     public void low(String payload, Acknowledgment acknowledgment) throws Exception { receive(payload, acknowledgment); }
 
     private void receive(String raw, Acknowledgment acknowledgment) throws Exception {

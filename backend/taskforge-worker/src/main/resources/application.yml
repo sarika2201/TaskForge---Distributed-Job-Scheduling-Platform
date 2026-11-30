@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: taskforge-worker
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
 
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:taskforge}
@@ -38,14 +40,20 @@ spring:
       enable-auto-commit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        max.poll.interval.ms: ${WORKER_KAFKA_MAX_POLL_INTERVAL_MS:86400000}
     admin:
       fail-fast: false
 
 taskforge:
+  control-plane-url: ${CONTROL_PLANE_URL:http://localhost:8080}
   worker:
-    id: ${WORKER_ID:worker-local-1}
+    id: ${WORKER_ID:${HOSTNAME:worker-local-1}}
+    registration-token: ${WORKER_REGISTRATION_TOKEN:}
     group-id: ${WORKER_KAFKA_GROUP_ID:taskforge-workers}
     concurrency: ${WORKER_CONCURRENCY:3}
+    listener-concurrency: ${WORKER_LISTENER_CONCURRENCY:1}
+    heartbeat-interval-ms: ${WORKER_HEARTBEAT_INTERVAL_MS:5000}
     kafka:
       attempts: ${WORKER_KAFKA_ATTEMPTS:4}
 

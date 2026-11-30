@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.taskforge.common.model.JobType;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -26,6 +27,8 @@ public class WorkerJobHandlerRegistry {
         if (handler == null) throw new IllegalArgumentException("Unsupported job type: " + type);
         return handler.execute(payload);
     }
+
+    public List<JobType> supportedJobTypes() { return List.copyOf(handlers.keySet()); }
 
     private void register(JobType type, java.util.function.Function<JsonNode, ObjectNode> operation) {
         WorkerJobHandler previous = handlers.putIfAbsent(type, new WorkerJobHandler() {

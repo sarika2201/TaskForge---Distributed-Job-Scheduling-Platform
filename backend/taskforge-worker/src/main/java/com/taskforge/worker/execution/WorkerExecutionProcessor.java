@@ -13,6 +13,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,18 +31,35 @@ public class WorkerExecutionProcessor implements AutoCloseable {
     private final ObjectMapper mapper;
     private final String workerId;
     private final ExecutorService pool;
+    private final Semaphore executionSlots;
+    private final AtomicInteger activeExecutions = new AtomicInteger();
+    private final AtomicBoolean draining = new AtomicBoolean();
 
     public WorkerExecutionProcessor(JdbcTemplate jdbc, ExecutionEventValidator validator,
             WorkerJobHandlerRegistry handlers, ObjectMapper mapper,
-            @Value("${taskforge.worker.id:worker-local}") String workerId,
+            @Value("${taskforge.worker.id:${HOSTNAME:worker-local}}") String workerId,
             @Value("${taskforge.worker.concurrency:3}") int concurrency) {
         this.jdbc = jdbc; this.validator = validator; this.handlers = handlers; this.mapper = mapper;
         this.workerId = workerId;
-        this.pool = Executors.newFixedThreadPool(Math.max(1, concurrency));
+        int slots = Math.max(1, concurrency);
+        this.pool = Executors.newFixedThreadPool(slots);
+        this.executionSlots = new Semaphore(slots);
     }
 
     public void process(ExecutionDispatchedEvent event) throws Exception {
+        if (draining.get()) throw new IllegalStateException("Worker is draining and no longer accepting execution events");
         JsonNode payload = validator.validate(event);
+        while (!executionSlots.tryAcquire(250, TimeUnit.MILLISECONDS)) {
+            if (draining.get()) throw new IllegalStateException("Worker is draining and no longer accepting execution events");
+        }
+        try {
+            processClaimed(event, payload);
+        } finally {
+            executionSlots.release();
+        }
+    }
+
+    private void processClaimed(ExecutionDispatchedEvent event, JsonNode payload) throws Exception {
         UUID executionId = event.executionId();
         int claimed = jdbc.update("UPDATE job_executions SET status='RUNNING', started_at=NOW(), "
                         + "attempt_count=attempt_count+1, worker_id=?, lease_expires_at=NOW() + (? * INTERVAL '1 second'), "
@@ -63,7 +83,11 @@ public class WorkerExecutionProcessor implements AutoCloseable {
         int attempt = jdbc.queryForObject("SELECT attempt_count FROM job_executions WHERE id=?", Integer.class, executionId);
         logLine(executionId, attempt, "INFO", "Execution started");
         Instant started = Instant.now();
-        Future<String> task = pool.submit(() -> mapper.writeValueAsString(handlers.execute(event.jobType(), payload)));
+        Future<String> task = pool.submit(() -> {
+            activeExecutions.incrementAndGet();
+            try { return mapper.writeValueAsString(handlers.execute(event.jobType(), payload)); }
+            finally { activeExecutions.decrementAndGet(); }
+        });
         try {
             String result = task.get(event.timeoutSeconds(), TimeUnit.SECONDS);
             jdbc.update("UPDATE job_executions SET status='COMPLETED', result_summary=?::jsonb, completed_at=NOW(), "
@@ -103,5 +127,16 @@ public class WorkerExecutionProcessor implements AutoCloseable {
         if (message == null || message.isBlank()) return error.getClass().getSimpleName();
         return message.length() > 1000 ? message.substring(0, 1000) : message;
     }
-    @Override public void close() { pool.shutdownNow(); }
+    public int activeExecutionCount() { return activeExecutions.get(); }
+    public void beginDraining() { draining.set(true); }
+
+    @Override public void close() {
+        draining.set(true);
+        pool.shutdown();
+        try {
+            if (!pool.awaitTermination(25, TimeUnit.SECONDS)) pool.shutdownNow();
+        } catch (InterruptedException ex) {
+            pool.shutdownNow(); Thread.currentThread().interrupt();
+        }
+    }
 }
