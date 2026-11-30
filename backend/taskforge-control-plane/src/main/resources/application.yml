@@ -70,6 +70,10 @@ taskforge:
     poll-interval-ms: ${SCHEDULER_POLL_INTERVAL_MS:1000}
     batch-size: ${SCHEDULER_BATCH_SIZE:50}
     missed-window-policy: ${SCHEDULER_MISSED_WINDOW_POLICY:FIRE_ONCE_AND_ADVANCE}
+  worker:
+    registration-token: ${WORKER_REGISTRATION_TOKEN:}
+    heartbeat-timeout-seconds: ${WORKER_HEARTBEAT_TIMEOUT_SECONDS:30}
+    eviction-interval-ms: ${WORKER_EVICTION_INTERVAL_MS:10000}
 
 management:
   endpoints:
