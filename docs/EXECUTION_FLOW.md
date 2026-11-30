@@ -161,5 +161,5 @@ errors are forwarded through bounded exponential retry topics; exhausted message
 the matching `.DLT` topic for review. Database claims update only queued or expired-lease
 executions and increase the fencing token, so duplicate or stale deliveries cannot overwrite a
 newer worker's result. If a worker stops after claiming an event but before acknowledgment, Kafka
-redelivers it; retries wait through the active lease, then the scheduler reclaims it and creates a
-new outbox dispatch.
+redelivers it; the worker acknowledges the duplicate while the database lease is active, then the
+scheduler reclaims the expired lease and creates a new outbox dispatch.

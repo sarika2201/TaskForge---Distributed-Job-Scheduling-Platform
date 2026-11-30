@@ -49,9 +49,10 @@ public class WorkerExecutionProcessor implements AutoCloseable {
         if (claimed == 0) {
             var statuses = jdbc.queryForList("SELECT status FROM job_executions WHERE id=?", String.class, executionId);
             if (!statuses.isEmpty() && "RUNNING".equals(statuses.getFirst())) {
-                // A prior worker may have committed its claim but crashed before acknowledging.
-                // Retry topics give the lease time to expire; the expired lease can then be reclaimed.
-                throw new IllegalStateException("Execution is still leased by another worker: " + executionId);
+                // A previous worker may have committed its claim but crashed before acknowledging.
+                // Acknowledge this duplicate; the control-plane lease reaper will dispatch a fresh event.
+                log.debug("Execution {} still has an active lease; recovery is delegated to lease reaper", executionId);
+                return;
             }
             log.debug("Ignoring duplicate or already claimed execution {}", executionId);
             return;

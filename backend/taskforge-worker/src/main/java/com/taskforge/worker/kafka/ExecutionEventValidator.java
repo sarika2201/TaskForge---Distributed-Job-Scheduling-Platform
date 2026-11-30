@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskforge.common.event.ExecutionDispatchedEvent;
 import java.time.Instant;
-import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /** Validates the event envelope before any database state is changed. */
@@ -19,8 +18,6 @@ public class ExecutionEventValidator {
                 || event.attemptCount() < 0 || event.timeoutSeconds() < 1 || event.timeoutSeconds() > 86400) {
             throw new IllegalArgumentException("Invalid execution event envelope");
         }
-        try { UUID.fromString(event.executionId().toString()); }
-        catch (IllegalArgumentException ex) { throw new IllegalArgumentException("Invalid execution ID", ex); }
         try {
             JsonNode payload = mapper.readTree(event.payloadJson() == null ? "{}" : event.payloadJson());
             if (payload == null || !payload.isObject()) throw new IllegalArgumentException("Execution payload must be a JSON object");

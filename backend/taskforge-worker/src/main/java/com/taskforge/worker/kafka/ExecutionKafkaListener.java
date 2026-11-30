@@ -45,7 +45,7 @@ public class ExecutionKafkaListener {
     @DltHandler
     public void deadLetter(String raw, Acknowledgment acknowledgment) {
         // Spring Kafka has already persisted the exhausted record to the topic-specific .DLT.
-        log.error("Execution event moved to Kafka DLT for operator review: {}", raw);
+        log.error("Execution event moved to Kafka DLT for operator review");
         acknowledgment.acknowledge();
     }
 }
