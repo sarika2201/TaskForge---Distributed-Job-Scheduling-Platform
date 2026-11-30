@@ -62,6 +62,7 @@ taskforge:
       poll-interval-ms: ${KAFKA_OUTBOX_POLL_INTERVAL_MS:500}
       batch-size: ${KAFKA_OUTBOX_BATCH_SIZE:50}
       send-timeout-ms: ${KAFKA_OUTBOX_SEND_TIMEOUT_MS:5000}
+      claim-lease-seconds: ${KAFKA_OUTBOX_CLAIM_LEASE_SECONDS:60}
       retry-base-seconds: ${KAFKA_OUTBOX_RETRY_BASE_SECONDS:1}
       retry-max-seconds: ${KAFKA_OUTBOX_RETRY_MAX_SECONDS:300}
   scheduler:

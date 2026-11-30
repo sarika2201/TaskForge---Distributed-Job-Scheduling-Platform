@@ -1,9 +1,5 @@
 package com.taskforge.controlplane.service.kafka;
 
-import com.taskforge.common.model.OutboxEventStatus;
-import com.taskforge.controlplane.entity.OutboxEvent;
-import com.taskforge.controlplane.repository.OutboxEventRepository;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -13,7 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 /**
@@ -25,9 +20,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 @ConditionalOnProperty(prefix = "taskforge.kafka.outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class OutboxRelay {
-    private final OutboxEventRepository events;
+    private final OutboxClaimService claims;
     private final KafkaTemplate<String, String> kafka;
-    private final Clock clock = Clock.systemUTC();
 
     @Value("${taskforge.kafka.outbox.batch-size:50}") private int batchSize;
     @Value("${taskforge.kafka.outbox.send-timeout-ms:5000}") private long sendTimeoutMs;
@@ -35,23 +29,19 @@ public class OutboxRelay {
     @Value("${taskforge.kafka.outbox.retry-max-seconds:300}") private long retryMaxSeconds;
 
     @Scheduled(fixedDelayString = "${taskforge.kafka.outbox.poll-interval-ms:500}")
-    @Transactional
     public void publishPending() {
-        List<OutboxEvent> pending = events.findPendingEventsForRelay(Instant.now(clock), Math.max(1, batchSize));
-        for (OutboxEvent event : pending) {
+        List<OutboxClaim> pending = claims.claimBatch(Math.max(1, batchSize));
+        for (OutboxClaim claim : pending) {
             try {
-                kafka.send(event.getTopic(), event.getPartitionKey(), event.getPayload())
+                kafka.send(claim.topic(), claim.key(), claim.payload())
                         .get(sendTimeoutMs, TimeUnit.MILLISECONDS);
-                event.setStatus(OutboxEventStatus.PUBLISHED);
-                event.setPublishedAt(Instant.now(clock));
-                events.save(event);
+                if (!claims.markPublished(claim)) {
+                    log.warn("Kafka acknowledged outbox event {}, but its claim expired before status update", claim.id());
+                }
             } catch (Exception failure) {
-                event.setRetryCount(event.getRetryCount() + 1);
-                event.setNextAttemptAt(Instant.now(clock).plusSeconds(retryDelaySeconds(event.getRetryCount())));
-                // Keep it PENDING: a temporary broker outage must never discard an execution.
-                events.save(event);
-                log.warn("Kafka publish failed for outbox event {}; retry {} scheduled", event.getId(),
-                        event.getRetryCount(), failure);
+                claims.reschedule(claim, retryDelaySeconds(claim.retryCount() + 1));
+                log.warn("Kafka publish failed for outbox event {}; retry {} scheduled", claim.id(),
+                        claim.retryCount() + 1, failure);
                 if (failure instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
                     break;

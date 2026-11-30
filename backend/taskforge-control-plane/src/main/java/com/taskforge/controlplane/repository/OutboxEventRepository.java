@@ -4,6 +4,7 @@ import com.taskforge.common.model.OutboxEventStatus;
 import com.taskforge.controlplane.entity.OutboxEvent;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -38,12 +39,31 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
      * @param now   current timestamp — only events with nextAttemptAt <= now are returned
      * @param limit maximum events to fetch per relay cycle
      */
-    @Query(value = "SELECT * FROM outbox_events WHERE status = 'PENDING' " +
-                   "AND next_attempt_at <= :now ORDER BY created_at ASC LIMIT :limit " +
+    @Query(value = "SELECT * FROM outbox_events WHERE " +
+                   "(status = 'PENDING' AND next_attempt_at <= :now) OR " +
+                   "(status = 'PUBLISHING' AND lease_expires_at <= :now) " +
+                   "ORDER BY created_at ASC LIMIT :limit " +
                    "FOR UPDATE SKIP LOCKED",
            nativeQuery = true)
     List<OutboxEvent> findPendingEventsForRelay(@Param("now") Instant now,
                                                 @Param("limit") int limit);
+
+    @Modifying
+    @Query("UPDATE OutboxEvent e SET e.status = com.taskforge.common.model.OutboxEventStatus.PUBLISHED, " +
+           "e.publishedAt = :publishedAt, e.claimToken = null, e.leaseExpiresAt = null " +
+           "WHERE e.id = :id AND e.status = com.taskforge.common.model.OutboxEventStatus.PUBLISHING " +
+           "AND e.claimToken = :claimToken")
+    int markPublished(@Param("id") UUID id, @Param("claimToken") UUID claimToken,
+                      @Param("publishedAt") Instant publishedAt);
+
+    @Modifying
+    @Query("UPDATE OutboxEvent e SET e.status = com.taskforge.common.model.OutboxEventStatus.PENDING, " +
+           "e.retryCount = e.retryCount + 1, e.nextAttemptAt = :nextAttemptAt, " +
+           "e.claimToken = null, e.leaseExpiresAt = null " +
+           "WHERE e.id = :id AND e.status = com.taskforge.common.model.OutboxEventStatus.PUBLISHING " +
+           "AND e.claimToken = :claimToken")
+    int reschedule(@Param("id") UUID id, @Param("claimToken") UUID claimToken,
+                   @Param("nextAttemptAt") Instant nextAttemptAt);
 
     List<OutboxEvent> findByStatus(OutboxEventStatus status, Pageable pageable);
 }

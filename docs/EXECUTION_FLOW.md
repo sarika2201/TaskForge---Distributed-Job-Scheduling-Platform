@@ -148,6 +148,8 @@ transaction. The control plane's outbox relay publishes the serialized event to 
 an event `PUBLISHED` only after Kafka acknowledges it. A publish timeout or broker outage leaves
 the event pending with exponential backoff; a process crash after Kafka accepted a record but
 before PostgreSQL recorded `PUBLISHED` can redeliver it, so workers deduplicate by execution ID.
+Relay claims are committed before network I/O and carry an expiry; a restarted relay recovers
+expired claims without holding database locks while Kafka is unavailable.
 
 The three topics preserve priority separation. Each worker process keeps a dedicated consumer
 for each tier, so a continuous high-priority backlog cannot occupy the low-priority consumer.

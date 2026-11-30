@@ -14,6 +14,7 @@ import com.taskforge.controlplane.repository.OutboxEventRepository;
 import com.taskforge.controlplane.repository.UserRepository;
 import com.taskforge.controlplane.service.job.ScheduleCalculator;
 import com.taskforge.controlplane.service.kafka.OutboxRelay;
+import com.taskforge.controlplane.service.kafka.OutboxClaimService;
 import com.taskforge.controlplane.support.TestDataFactory;
 import java.time.Duration;
 import java.time.Instant;
@@ -37,6 +38,8 @@ import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -63,6 +66,7 @@ class SchedulerKafkaOutboxIntegrationTest {
     @Autowired JobExecutionRepository executions;
     @Autowired OutboxEventRepository outbox;
     @Autowired DeadLetterJobRepository deadLetters;
+    @PersistenceContext EntityManager entityManager;
 
     @Test
     void scheduledExecutionIsPublishedWithItsStableEventId() throws Exception {
@@ -92,9 +96,10 @@ class SchedulerKafkaOutboxIntegrationTest {
                 ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
         var producerFactory = new DefaultKafkaProducerFactory<String, String>(producerProps);
         KafkaTemplate<String, String> template = new KafkaTemplate<>(producerFactory);
-        new OutboxRelay(outbox, template).publishPending();
+        new OutboxRelay(new OutboxClaimService(outbox), template).publishPending();
         producerFactory.destroy();
 
+        entityManager.refresh(pendingEvent);
         assertThat(pendingEvent.getStatus()).isEqualTo(OutboxEventStatus.PUBLISHED);
         Properties consumerProps = new Properties();
         consumerProps.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());

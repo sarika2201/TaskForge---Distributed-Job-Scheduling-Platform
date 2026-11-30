@@ -75,6 +75,12 @@ public class OutboxEvent {
     @Builder.Default
     private Instant nextAttemptAt = Instant.now();
 
+    @Column(name = "claim_token")
+    private UUID claimToken;
+
+    @Column(name = "lease_expires_at")
+    private Instant leaseExpiresAt;
+
     @Column(name = "published_at")
     private Instant publishedAt;
 
