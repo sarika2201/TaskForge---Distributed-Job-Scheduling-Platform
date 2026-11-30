@@ -140,3 +140,17 @@ When an execution fails with a retryable error or times out (`attemptCount < max
 2. **Scheduler Slot Level:** Scheduled executions use deterministic keys (`sched:{jobId}:{scheduledEpochSeconds}`) enforced by a `UNIQUE` constraint on `job_executions.idempotency_key`.
 3. **Kafka Consumer Level:** Duplicate Kafka deliveries hit the atomic `WHERE status = 'QUEUED'` lease claim in PostgreSQL; only the winning worker executes.
 4. **External Side-Effect Level:** Outgoing handlers (e.g., `HTTP_WEBHOOK`) forward `X-TaskForge-Idempotency-Key: <executionId>:<logicalAttemptGroup>` so downstream receivers can deduplicate network retries too.
+# Kafka delivery and priority fairness
+
+The scheduler creates the execution row and its `PENDING` outbox event in the same PostgreSQL
+transaction. The control plane's outbox relay publishes the serialized event to one of
+`taskforge.jobs.high`, `taskforge.jobs.normal`, or `taskforge.jobs.low`, keyed by job ID. It marks
+an event `PUBLISHED` only after Kafka acknowledges it. A publish timeout or broker outage leaves
+the event pending with exponential backoff; a process crash after Kafka accepted a record but
+before PostgreSQL recorded `PUBLISHED` can redeliver it, so workers deduplicate by execution ID.
+
+The three topics preserve priority separation. Workers should poll high, normal, and low work in
+weighted rounds (for example, 8 high, 4 normal, then 1 low message) and reserve a low-priority
+slot in every round. This lets high-priority traffic receive more capacity while ensuring that
+low-priority work cannot starve indefinitely. Scaling worker replicas within a consumer group
+increases throughput independently for each priority topic.

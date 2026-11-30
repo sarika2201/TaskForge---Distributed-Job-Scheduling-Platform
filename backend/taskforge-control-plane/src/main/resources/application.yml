@@ -32,6 +32,14 @@ spring:
       timeout: 3000ms
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 10
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
     admin:
       fail-fast: false
 
@@ -54,6 +62,14 @@ taskforge:
     poll-interval-ms: ${SCHEDULER_POLL_INTERVAL_MS:1000}
     batch-size: ${SCHEDULER_BATCH_SIZE:50}
     missed-window-policy: ${SCHEDULER_MISSED_WINDOW_POLICY:FIRE_ONCE_AND_ADVANCE}
+  kafka:
+    outbox:
+      enabled: ${KAFKA_OUTBOX_ENABLED:true}
+      poll-interval-ms: ${KAFKA_OUTBOX_POLL_INTERVAL_MS:500}
+      batch-size: ${KAFKA_OUTBOX_BATCH_SIZE:50}
+      send-timeout-ms: ${KAFKA_OUTBOX_SEND_TIMEOUT_MS:5000}
+      retry-base-seconds: ${KAFKA_OUTBOX_RETRY_BASE_SECONDS:1}
+      retry-max-seconds: ${KAFKA_OUTBOX_RETRY_MAX_SECONDS:300}
 
 management:
   endpoints:

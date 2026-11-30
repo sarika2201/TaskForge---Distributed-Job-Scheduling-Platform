@@ -152,6 +152,7 @@ public class SchedulerEngineService {
                 now);
 
         OutboxEvent outbox = OutboxEvent.builder()
+                .id(eventId)
                 .aggregateType("JobExecution")
                 .aggregateId(execution.getId())
                 .eventType("EXECUTION_DISPATCHED")
