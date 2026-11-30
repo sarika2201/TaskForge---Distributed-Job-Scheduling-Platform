@@ -24,27 +24,39 @@
    Copy-Item frontend\.env.example frontend\.env
    ```
 
+3. Set a long random `WORKER_REGISTRATION_TOKEN` in `.env`. The control plane and every worker
+   must use the same value. Compose workers use their container hostname as a unique worker ID.
+
 > **Security Note:** `.env` files are ignored by `.gitignore`. Never commit real credentials or secrets. The application requires `JWT_SECRET` and rejects signing keys shorter than 32 bytes. See [AUTHENTICATION.md](AUTHENTICATION.md) for token settings and the API flow.
 
 ---
 
-## 3. Start Infrastructure (PostgreSQL, Redis, Kafka, Kafka UI)
+## 3. Start the Platform and Multiple Workers
 
-From the repository root:
+From the repository root, start the platform with three independent worker instances:
 
-```powershell
-.\scripts\dev-up.ps1
-```
-Or directly with Docker Compose:
 ```bash
-docker compose -f infrastructure/docker-compose.yml --env-file .env up -d
+docker compose -f infrastructure/docker-compose.yml --env-file .env up -d --build --scale worker=3
 ```
+
+Workers use separate Kafka consumer groups for each priority tier, register through the
+control-plane API, and heartbeat every five seconds. `WORKER_CONCURRENCY` sets each worker's
+maximum simultaneous job count. Scale later with the same compose file and env file, for example
+`docker compose -f infrastructure/docker-compose.yml --env-file .env up -d --scale worker=5`.
+`WORKER_LISTENER_CONCURRENCY` controls consumer threads per priority tier; increase it when
+raising `WORKER_CONCURRENCY` so more Kafka partitions can feed the configured execution capacity.
 
 Exposed local endpoints:
 - **PostgreSQL:** `localhost:5432`
 - **Redis:** `localhost:6379`
 - **Kafka:** `localhost:9092`
 - **Kafka UI:** `http://localhost:8090`
+- **Worker management API:** `http://localhost:8080/api/v1/workers` (admin JWT required)
+
+Workers self-register at `POST /api/v1/workers/register`, heartbeat at
+`POST /api/v1/workers/{workerId}/heartbeat`, and report draining status through
+`PUT /api/v1/workers/{workerId}/status`. These routes require the shared
+`X-Worker-Token` configured by `WORKER_REGISTRATION_TOKEN`.
 
 ---
 
