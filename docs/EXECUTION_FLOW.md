@@ -138,7 +138,7 @@ When an execution fails with a retryable error or times out (`attemptCount < max
 ### 5.3 Multi-Layer Idempotency
 1. **API Level:** `POST /jobs` and `POST /jobs/{id}/trigger` accept an `idempotencyKey`. Duplicate requests return the existing resource or `409 Conflict` consistently without creating duplicate runs.
 2. **Scheduler Slot Level:** Scheduled executions use deterministic keys (`sched:{jobId}:{scheduledEpochSeconds}`) enforced by a `UNIQUE` constraint on `job_executions.idempotency_key`.
-3. **Kafka Consumer Level:** Duplicate Kafka deliveries hit the atomic `WHERE status = 'QUEUED'` lease claim in PostgreSQL; only the winning worker executes.
+3. **Kafka Consumer Level:** Duplicate Kafka deliveries hit the atomic queued/expired-lease claim in PostgreSQL; fencing tokens reject stale workers.
 4. **External Side-Effect Level:** Outgoing handlers (e.g., `HTTP_WEBHOOK`) forward `X-TaskForge-Idempotency-Key: <executionId>:<logicalAttemptGroup>` so downstream receivers can deduplicate network retries too.
 # Kafka delivery and priority fairness
 
@@ -149,8 +149,17 @@ an event `PUBLISHED` only after Kafka acknowledges it. A publish timeout or brok
 the event pending with exponential backoff; a process crash after Kafka accepted a record but
 before PostgreSQL recorded `PUBLISHED` can redeliver it, so workers deduplicate by execution ID.
 
-The three topics preserve priority separation. Workers should poll high, normal, and low work in
-weighted rounds (for example, 8 high, 4 normal, then 1 low message) and reserve a low-priority
-slot in every round. This lets high-priority traffic receive more capacity while ensuring that
-low-priority work cannot starve indefinitely. Scaling worker replicas within a consumer group
-increases throughput independently for each priority topic.
+The three topics preserve priority separation. Each worker process keeps a dedicated consumer
+for each tier, so a continuous high-priority backlog cannot occupy the low-priority consumer.
+This reserved per-tier capacity prevents low-priority starvation; each tier can also be scaled
+independently by adding replicas to its consumer group. When resources are constrained, deploy
+at least one consumer slot for every tier before adding extra high-priority capacity.
+
+Worker consumers use manual acknowledgments with auto-commit disabled. A record is acknowledged
+only after its execution row has been claimed and an outcome has been stored. Transient consumer
+errors are forwarded through bounded exponential retry topics; exhausted messages are retained in
+the matching `.DLT` topic for review. Database claims update only queued or expired-lease
+executions and increase the fencing token, so duplicate or stale deliveries cannot overwrite a
+newer worker's result. If a worker stops after claiming an event but before acknowledgment, Kafka
+redelivers it; retries wait through the active lease, then the scheduler reclaims it and creates a
+new outbox dispatch.

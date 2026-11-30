@@ -36,13 +36,18 @@ spring:
       group-id: ${WORKER_KAFKA_GROUP_ID:taskforge-workers}
       auto-offset-reset: earliest
       enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     admin:
       fail-fast: false
 
 taskforge:
   worker:
     id: ${WORKER_ID:worker-local-1}
-    concurrency: ${WORKER_CONCURRENCY:10}
+    group-id: ${WORKER_KAFKA_GROUP_ID:taskforge-workers}
+    concurrency: ${WORKER_CONCURRENCY:3}
+    kafka:
+      attempts: ${WORKER_KAFKA_ATTEMPTS:4}
 
 management:
   endpoints:

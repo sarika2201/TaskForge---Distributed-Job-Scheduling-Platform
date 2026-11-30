@@ -12,10 +12,12 @@ import com.taskforge.common.model.TriggerType;
 import com.taskforge.controlplane.domain.statemachine.ExecutionStateMachine;
 import com.taskforge.controlplane.entity.Job;
 import com.taskforge.controlplane.entity.JobExecution;
+import com.taskforge.controlplane.entity.DeadLetterJob;
 import com.taskforge.controlplane.entity.OutboxEvent;
 import com.taskforge.controlplane.repository.JobExecutionRepository;
 import com.taskforge.controlplane.repository.JobRepository;
 import com.taskforge.controlplane.repository.OutboxEventRepository;
+import com.taskforge.controlplane.repository.DeadLetterJobRepository;
 import com.taskforge.controlplane.service.job.ScheduleCalculator;
 import java.time.Clock;
 import java.time.Instant;
@@ -42,6 +44,7 @@ public class SchedulerEngineService {
     private final JobRepository jobRepository;
     private final JobExecutionRepository jobExecutionRepository;
     private final OutboxEventRepository outboxEventRepository;
+    private final DeadLetterJobRepository deadLetterJobRepository;
     private final ScheduleCalculator scheduleCalculator;
     private final ExecutionStateMachine executionStateMachine;
     private final SchedulerProperties properties;
@@ -93,6 +96,40 @@ public class SchedulerEngineService {
             writeOutboxDispatchEvent(saved, job, now);
         }
         return dueRetries.size();
+    }
+
+    /** Reclaims executions abandoned by workers that stopped before acknowledging Kafka. */
+    @Transactional
+    public int reclaimExpiredWorkerLeases() {
+        Instant now = Instant.now(clock);
+        List<JobExecution> expired = jobExecutionRepository.claimExpiredLeases(now, properties.getBatchSize());
+        for (JobExecution execution : expired) {
+            execution.setErrorCode("WORKER_LEASE_EXPIRED");
+            execution.setErrorMessage("Worker lease expired before the execution was completed");
+            execution.setWorkerId(null);
+            execution.setLeaseExpiresAt(null);
+            if (execution.getAttemptCount() <= execution.getMaxRetries()) {
+                executionStateMachine.validateTransition(execution.getStatus(), ExecutionStatus.RETRY_WAITING);
+                execution.setStatus(ExecutionStatus.RETRY_WAITING);
+                execution.setNextRetryAt(now.plusSeconds(1));
+            } else {
+                executionStateMachine.validateTransition(execution.getStatus(), ExecutionStatus.FAILED);
+                execution.setStatus(ExecutionStatus.FAILED);
+                executionStateMachine.validateTransition(ExecutionStatus.FAILED, ExecutionStatus.DEAD_LETTER);
+                execution.setStatus(ExecutionStatus.DEAD_LETTER);
+                execution.setCompletedAt(now);
+                deadLetterJobRepository.save(DeadLetterJob.builder()
+                        .execution(execution)
+                        .job(execution.getJob())
+                        .failureReason(execution.getErrorMessage())
+                        .lastErrorCode(execution.getErrorCode())
+                        .attemptCount(execution.getAttemptCount())
+                        .payloadSnapshot(execution.getJob().getPayload())
+                        .build());
+            }
+            jobExecutionRepository.save(execution);
+        }
+        return expired.size();
     }
 
     private void dispatchSingleDueJob(Job job, Instant now) {

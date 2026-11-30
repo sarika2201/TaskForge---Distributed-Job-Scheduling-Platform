@@ -22,8 +22,9 @@ public class JobScheduler {
     public void pollDueWork() {
         int dispatched = schedulerEngineService.claimAndDispatchDueJobs();
         int retried = schedulerEngineService.claimAndPromoteDueRetries();
-        if (dispatched > 0 || retried > 0) {
-            log.debug("Scheduler tick completed: dispatchedJobs={}, promotedRetries={}", dispatched, retried);
+        int reclaimed = schedulerEngineService.reclaimExpiredWorkerLeases();
+        if (dispatched > 0 || retried > 0 || reclaimed > 0) {
+            log.debug("Scheduler tick completed: dispatchedJobs={}, promotedRetries={}, reclaimedLeases={}", dispatched, retried, reclaimed);
         }
     }
 }

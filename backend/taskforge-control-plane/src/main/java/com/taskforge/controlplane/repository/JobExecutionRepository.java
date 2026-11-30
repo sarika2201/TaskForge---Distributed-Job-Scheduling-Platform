@@ -54,6 +54,11 @@ public interface JobExecutionRepository extends JpaRepository<JobExecution, UUID
     @Query("SELECT e FROM JobExecution e WHERE e.status = 'RUNNING' AND e.leaseExpiresAt < :now")
     List<JobExecution> findExpiredLeases(@Param("now") Instant now);
 
+    @Query(value = "SELECT * FROM job_executions WHERE status = 'RUNNING' AND lease_expires_at < :now " +
+                   "ORDER BY lease_expires_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
+           nativeQuery = true)
+    List<JobExecution> claimExpiredLeases(@Param("now") Instant now, @Param("limit") int limit);
+
     /**
      * Claims a bounded batch of due RETRY_WAITING executions using {@code FOR UPDATE SKIP LOCKED}
      * so concurrent scheduler replicas never promote the same retry execution.
